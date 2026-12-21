@@ -8,6 +8,7 @@ import android.net.Uri
 import android.widget.Toast
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
@@ -1061,25 +1062,71 @@ private fun PlanEditor(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val cancelButton: @Composable () -> Unit = {
+        TextButton(onClick = onCancel, modifier = Modifier.testTag("cancel-edit")) {
+            Text(stringResource(R.string.cancel))
+        }
+    }
+    val titleField: @Composable (Modifier) -> Unit = { modifier ->
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = { Text(stringResource(R.string.what_do_you_want_to_do)) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            }),
+            singleLine = true,
+            modifier = modifier.testTag("task-title"),
+        )
+    }
+    val saveButton: @Composable (Modifier) -> Unit = { modifier ->
+        Button(
+            onClick = {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+                onSave(title.trim(), TaskSchedule(kind, interval, days, startsOn))
+            },
+            enabled = title.isNotBlank() && scheduleValid && (requiredMode == null || mode == requiredMode),
+            modifier = modifier.testTag(if (task == null) "add-task" else "save-task"),
+        ) { Text(saveLabel ?: if (task == null) stringResource(R.string.add_task) else stringResource(R.string.save_changes)) }
+    }
+    val requiredTypeHint: @Composable () -> Unit = {
+        if (requiredMode != null && mode != requiredMode) {
+            Text(stringResource(R.string.guide_choose_type, stringResource(requiredMode.label)),
+                modifier = Modifier.testTag("guide-required-type"))
+        }
+    }
 
-    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp, vertical = 16.dp)) {
-        TextButton(onClick = onCancel, modifier = Modifier.testTag("cancel-edit")) { Text(stringResource(R.string.cancel)) }
+    Column(
+        Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp, vertical = if (landscape) 8.dp else 16.dp),
+    ) {
+        if (landscape) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                cancelButton()
+                titleField(Modifier.weight(1f))
+                saveButton(Modifier)
+            }
+        } else {
+            cancelButton()
+        }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (landscape) {
+                Spacer(Modifier.height(16.dp))
+                requiredTypeHint()
+            }
             introduction?.invoke()
             PageHeader(stringResource(R.string.plan_text), if (task == null) stringResource(R.string.new_task) else stringResource(R.string.edit_task), stringResource(R.string.plan_editor_hint))
-            Spacer(Modifier.height(16.dp))
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
-                label = { Text(stringResource(R.string.what_do_you_want_to_do)) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = {
-                    focusManager.clearFocus()
-                    keyboardController?.hide()
-                }),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("task-title"),
-            )
+            if (!landscape) {
+                Spacer(Modifier.height(16.dp))
+                titleField(Modifier.fillMaxWidth())
+            }
             Text(stringResource(R.string.type), modifier = Modifier.padding(top = 14.dp), fontWeight = FontWeight.Bold)
             FlowRow(Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1204,20 +1251,11 @@ private fun PlanEditor(
                 modifier = Modifier.padding(top = 12.dp).testTag("schedule-preview"),
                 style = MaterialTheme.typography.bodySmall)
         }
-        Spacer(Modifier.height(12.dp))
-        if (requiredMode != null && mode != requiredMode) {
-            Text(stringResource(R.string.guide_choose_type, stringResource(requiredMode.label)),
-                modifier = Modifier.testTag("guide-required-type"))
+        if (!landscape) {
+            Spacer(Modifier.height(12.dp))
+            requiredTypeHint()
+            saveButton(Modifier.fillMaxWidth())
         }
-        Button(
-            onClick = {
-                focusManager.clearFocus()
-                keyboardController?.hide()
-                onSave(title.trim(), TaskSchedule(kind, interval, days, startsOn))
-            },
-            enabled = title.isNotBlank() && scheduleValid && (requiredMode == null || mode == requiredMode),
-            modifier = Modifier.fillMaxWidth().testTag(if (task == null) "add-task" else "save-task"),
-        ) { Text(saveLabel ?: if (task == null) stringResource(R.string.add_task) else stringResource(R.string.save_changes)) }
     }
 }
 

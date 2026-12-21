@@ -1,0 +1,6 @@
+<en-US>
+The title field, Cancel, and Add task stay visible while the keyboard is open in landscape. You can also set an optional daily reminder from the More menu.
+</en-US>
+<pt-BR>
+O campo de título e os botões Cancelar e Adicionar tarefa ficam visíveis com o teclado aberto na horizontal. Você também pode configurar um lembrete diário opcional no menu Mais.
+</pt-BR>
